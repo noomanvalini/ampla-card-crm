@@ -1,235 +1,203 @@
 import React, { useState } from 'react';
+import {
+  LayoutDashboard,
+  KanbanSquare,
+  Building2,
+  Settings,
+  Plus,
+  Cloud,
+  HardDrive,
+  Menu,
+  X,
+  Ticket
+} from 'lucide-react';
 import { useDb } from './context/DbContext';
 import Dashboard from './pages/Dashboard';
-import EmpresaList from './pages/EmpresaList';
-import EmpresaDetail from './pages/EmpresaDetail';
-import DashboardEstabelecimentos from './pages/DashboardEstabelecimentos';
-import EstabelecimentoList from './pages/EstabelecimentoList';
-import MovimentacaoCidade from './pages/MovimentacaoCidade';
-import MovimentacaoCidadeEmpresa from './pages/MovimentacaoCidadeEmpresa';
-import ExportarCsv from './pages/ExportarCsv';
-import BandeiraList from './pages/BandeiraList';
-import { 
-  LayoutDashboard, 
-  Building2, 
-  Store,
-  Layers,
-  ListCollapse,
-  MapPin,
-  FileDown,
-  Flag
-} from 'lucide-react';
+import Demandas from './pages/Demandas';
+import Negocios from './pages/Negocios';
+import Configuracoes from './pages/Configuracoes';
+import TicketModal from './components/TicketModal';
 
 export default function App() {
-  const { loading, resetDatabase } = useDb();
-  const [currentPage, setCurrentPage] = useState('dashboard');
-  const [selectedCompanyId, setSelectedCompanyId] = useState(null);
+  const { loading, isCloudConnected, tickets } = useDb();
 
-  const navigate = (page, companyId = null) => {
-    setCurrentPage(page);
-    if (companyId !== null) {
-      setSelectedCompanyId(companyId);
-    }
+  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'demandas' | 'negocios' | 'config'
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Ticket Modal state
+  const [ticketModalOpen, setTicketModalOpen] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState(null);
+  const [initialStatus, setInitialStatus] = useState('Aberto');
+
+  const openNewTicket = (status = 'Aberto') => {
+    setSelectedTicket(null);
+    setInitialStatus(status);
+    setTicketModalOpen(true);
   };
 
-  const handleResetDb = () => {
-    if (window.confirm("Deseja realmente redefinir a base de dados aos valores padrão das planilhas originais? Isso limpará todas as edições de cartões e importações customizadas.")) {
-      resetDatabase();
-      alert("Base de dados redefinida para os dados padrão!");
-      navigate('dashboard');
-    }
+  const openExistingTicket = (ticket) => {
+    setSelectedTicket(ticket);
+    setInitialStatus(ticket.status || 'Aberto');
+    setTicketModalOpen(true);
   };
 
-  if (loading) {
-    return (
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: '100vh',
-        backgroundColor: '#f8fafc',
-        fontFamily: "'Inter', sans-serif"
-      }}>
-        <div style={{
-          width: '50px',
-          height: '50px',
-          border: '4px solid #e2e8f0',
-          borderTopColor: '#2563eb',
-          borderRadius: '50%',
-          animation: 'spin 1s linear infinite',
-          marginBottom: '16px'
-        }} />
-        <p style={{ color: '#475569', fontWeight: '500' }}>Carregando base consolidada...</p>
-        <style>{`
-          @keyframes spin {
-            to { transform: rotate(360deg); }
-          }
-        `}</style>
-      </div>
-    );
-  }
+  const handleNavigate = (tab) => {
+    setActiveTab(tab);
+    setSidebarOpen(false);
+  };
+
+  const openCount = tickets.filter(t => t.status !== 'Concluído').length;
 
   return (
     <div className="app-container">
-      {/* Sidebar Navigation */}
-      <aside className="sidebar">
-        <div className="sidebar-logo">
+      {/* Mobile Header */}
+      <div className="mobile-header">
+        <div className="logo-container" style={{ padding: 0, margin: 0, border: 'none' }}>
           <div className="logo-icon">
-            <Layers size={20} />
+            <Ticket size={18} color="#fff" />
           </div>
-          <span className="logo-text">Ampla Card</span>
+          <span className="logo-text">Ampla Desk</span>
+        </div>
+        <button
+          className="menu-toggle-btn"
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+          aria-label="Abrir menu"
+        >
+          {sidebarOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </div>
+
+      {/* Sidebar */}
+      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <div className="logo-container">
+          <div className="logo-icon">
+            <Ticket size={20} color="#fff" />
+          </div>
+          <div>
+            <div className="logo-text">Ampla Desk</div>
+            <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: '500' }}>Gestão de Demandas</div>
+          </div>
         </div>
 
-        <nav style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* Companies Module */}
-          <div>
-            <div style={{ padding: '0 12px 8px', fontSize: '11px', textTransform: 'uppercase', color: '#64748b', fontWeight: '700', letterSpacing: '0.5px' }}>
-              Módulo Empresas
-            </div>
-            <ul className="sidebar-menu">
-              <li>
-                <div 
-                  className={`menu-item ${currentPage === 'dashboard' ? 'active' : ''}`}
-                  onClick={() => navigate('dashboard')}
-                >
-                  <LayoutDashboard className="menu-icon" />
-                  Dashboard Geral
-                </div>
-              </li>
-              <li>
-                <div 
-                  className={`menu-item ${currentPage === 'empresas' || currentPage === 'detalhe' ? 'active' : ''}`}
-                  onClick={() => navigate('empresas')}
-                >
-                  <Building2 className="menu-icon" />
-                  Lista de Empresas
-                </div>
-              </li>
-              <li>
-                <div 
-                  className={`menu-item ${currentPage === 'movimentacao_cidade_empresa' ? 'active' : ''}`}
-                  onClick={() => navigate('movimentacao_cidade_empresa')}
-                >
-                  <MapPin className="menu-icon" />
-                  Movimentação por Cidade
-                </div>
-              </li>
-            </ul>
-          </div>
+        <button
+          className="btn-primary"
+          style={{ width: '100%', margin: '12px 0 20px', justifyContent: 'center' }}
+          onClick={() => openNewTicket('Aberto')}
+        >
+          <Plus size={16} /> Nova Demanda
+        </button>
 
-          {/* Establishments Module */}
-          <div>
-            <div style={{ padding: '0 12px 8px', fontSize: '11px', textTransform: 'uppercase', color: '#64748b', fontWeight: '700', letterSpacing: '0.5px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '16px' }}>
-              Módulo Estabelecimentos
-            </div>
-            <ul className="sidebar-menu">
-              <li>
-                <div 
-                  className={`menu-item ${currentPage === 'dashboard_estabelecimentos' ? 'active' : ''}`}
-                  onClick={() => navigate('dashboard_estabelecimentos')}
-                >
-                  <Store className="menu-icon" />
-                  Dashboard Estab.
-                </div>
-              </li>
-              <li>
-                <div 
-                  className={`menu-item ${currentPage === 'lista_estabelecimentos' ? 'active' : ''}`}
-                  onClick={() => navigate('lista_estabelecimentos')}
-                >
-                  <ListCollapse className="menu-icon" />
-                  Lista de Estab.
-                </div>
-              </li>
-              <li>
-                <div 
-                  className={`menu-item ${currentPage === 'movimentacao_cidade' ? 'active' : ''}`}
-                  onClick={() => navigate('movimentacao_cidade')}
-                >
-                  <MapPin className="menu-icon" />
-                  Vendas por Cidade
-                </div>
-              </li>
-            </ul>
-          </div>
+        <nav className="nav-menu" style={{ flex: 1 }}>
+          <div className="nav-section-title">Operação</div>
 
-          {/* Bandeiras Module */}
-          <div>
-            <div style={{ padding: '0 12px 8px', fontSize: '11px', textTransform: 'uppercase', color: '#64748b', fontWeight: '700', letterSpacing: '0.5px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '16px' }}>
-              Módulo Bandeiras
-            </div>
-            <ul className="sidebar-menu">
-              <li>
-                <div 
-                  className={`menu-item ${currentPage === 'bandeiras' ? 'active' : ''}`}
-                  onClick={() => navigate('bandeiras')}
-                >
-                  <Flag className="menu-icon" />
-                  Lista de Bandeiras
-                </div>
-              </li>
-            </ul>
-          </div>
+          <button
+            className={`nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+            onClick={() => handleNavigate('dashboard')}
+          >
+            <LayoutDashboard size={18} />
+            <span>Painel Geral</span>
+          </button>
 
-          {/* Utility module */}
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '16px' }}>
-            <ul className="sidebar-menu">
-              <li>
-                <div 
-                  className={`menu-item ${currentPage === 'exportar' ? 'active' : ''}`}
-                  onClick={() => navigate('exportar')}
-                >
-                  <FileDown className="menu-icon" />
-                  Exportar Dados
-                </div>
-              </li>
-            </ul>
-          </div>
+          <button
+            className={`nav-item ${activeTab === 'demandas' ? 'active' : ''}`}
+            onClick={() => handleNavigate('demandas')}
+            style={{ justifyContent: 'space-between' }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+              <KanbanSquare size={18} />
+              <span>Demandas</span>
+            </span>
+            {openCount > 0 && (
+              <span
+                style={{
+                  background: '#2563eb',
+                  color: '#fff',
+                  fontSize: '11px',
+                  fontWeight: '700',
+                  padding: '2px 7px',
+                  borderRadius: '999px'
+                }}
+              >
+                {openCount}
+              </span>
+            )}
+          </button>
+
+          <div className="nav-section-title" style={{ marginTop: '18px' }}>Cadastros</div>
+
+          <button
+            className={`nav-item ${activeTab === 'negocios' ? 'active' : ''}`}
+            onClick={() => handleNavigate('negocios')}
+          >
+            <Building2 size={18} />
+            <span>Negócios (Empresas/Estab.)</span>
+          </button>
+
+          <button
+            className={`nav-item ${activeTab === 'config' ? 'active' : ''}`}
+            onClick={() => handleNavigate('config')}
+          >
+            <Settings size={18} />
+            <span>Equipe & Categorias</span>
+          </button>
         </nav>
+
+        {/* Cloud / Local indicator */}
+        <div
+          onClick={() => handleNavigate('config')}
+          style={{
+            marginTop: 'auto',
+            padding: '10px 12px',
+            borderRadius: '8px',
+            background: 'rgba(255,255,255,0.06)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            cursor: 'pointer',
+            fontSize: '12px',
+            color: '#e2e8f0'
+          }}
+        >
+          {isCloudConnected ? <Cloud size={15} color="#4ade80" /> : <HardDrive size={15} color="#fb923c" />}
+          <span>{isCloudConnected ? 'Nuvem Supabase Ativa' : 'Modo Local (Configurar)'}</span>
+        </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       <main className="main-content">
-        {currentPage === 'dashboard' && (
-          <Dashboard onNavigate={navigate} />
-        )}
-        
-        {currentPage === 'empresas' && (
-          <EmpresaList onSelectCompany={(id) => navigate('detalhe', id)} />
-        )}
-        
-        {currentPage === 'detalhe' && (
-          <EmpresaDetail 
-            companyId={selectedCompanyId} 
-            onBack={() => navigate('empresas')} 
-          />
-        )}
-        
-        {currentPage === 'dashboard_estabelecimentos' && (
-          <DashboardEstabelecimentos />
-        )}
-        
-        {currentPage === 'lista_estabelecimentos' && (
-          <EstabelecimentoList />
-        )}
-
-        {currentPage === 'movimentacao_cidade' && (
-          <MovimentacaoCidade />
-        )}
-
-        {currentPage === 'movimentacao_cidade_empresa' && (
-          <MovimentacaoCidadeEmpresa />
-        )}
-
-        {currentPage === 'bandeiras' && (
-          <BandeiraList />
-        )}
-
-        {currentPage === 'exportar' && (
-          <ExportarCsv />
+        {loading ? (
+          <div style={{ padding: '48px', textAlign: 'center', color: '#64748b' }}>
+            Carregando demandas...
+          </div>
+        ) : (
+          <>
+            {activeTab === 'dashboard' && (
+              <Dashboard
+                onNewTicket={openNewTicket}
+                onOpenTicket={openExistingTicket}
+                onNavigate={handleNavigate}
+              />
+            )}
+            {activeTab === 'demandas' && (
+              <Demandas
+                onNewTicket={openNewTicket}
+                onOpenTicket={openExistingTicket}
+              />
+            )}
+            {activeTab === 'negocios' && <Negocios />}
+            {activeTab === 'config' && <Configuracoes />}
+          </>
         )}
       </main>
+
+      {ticketModalOpen && (
+        <TicketModal
+          ticket={selectedTicket}
+          initialStatus={initialStatus}
+          onClose={() => setTicketModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
