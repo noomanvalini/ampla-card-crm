@@ -474,7 +474,7 @@ export function DbProvider({ children }) {
         syncError,
         isCloudConnected: isSupabaseConfigured && !syncError,
         isSupabaseConfigured,
-        reloadAll,
+        reloadAll: loadAll,
         createCategoria,
         deleteCategoria,
         createResponsavel,
