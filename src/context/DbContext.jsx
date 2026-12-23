@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 
 const DbContext = createContext(null);
@@ -50,12 +50,23 @@ export function DbProvider({ children }) {
   const [comentarios, setComentarios] = useState([]);
   const [loading, setLoading] = useState(true);
   const [syncError, setSyncError] = useState(null);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (activeSession) => {
     setLoading(true);
     setSyncError(null);
 
     if (isSupabaseConfigured && supabase) {
+      if (!activeSession) {
+        setCategorias([]);
+        setResponsaveis([]);
+        setNegocios([]);
+        setTickets([]);
+        setComentarios([]);
+        setLoading(false);
+        return;
+      }
       try {
         const [catRes, respRes, negRes, tktRes, comRes] = await Promise.all([
           supabase.from('categorias').select('*').order('nome', { ascending: true }),
@@ -105,8 +116,60 @@ export function DbProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    loadAll();
+    if (!isSupabaseConfigured || !supabase) {
+      setAuthLoading(false);
+      loadAll(null);
+      return;
+    }
+
+    let mounted = true;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!mounted) return;
+      setUser(session?.user || null);
+      setAuthLoading(false);
+      loadAll(session);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      setUser(session?.user || null);
+      setAuthLoading(false);
+      loadAll(session);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, [loadAll]);
+
+  const signIn = async (email, password) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Supabase não configurado.');
+    }
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password
+    });
+    if (error) throw error;
+    return data;
+  };
+
+  const signOut = async () => {
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut();
+    }
+    setUser(null);
+  };
+
+  const currentResponsavel = useMemo(() => {
+    if (!user) return null;
+    return (
+      responsaveis.find(r => r.user_id && r.user_id === user.id) ||
+      responsaveis.find(r => r.email && user.email && r.email.toLowerCase() === user.email.toLowerCase()) ||
+      null
+    );
+  }, [responsaveis, user]);
 
   // --- CATEGORIAS ---
   const createCategoria = async ({ nome, cor = '#2563eb' }) => {
@@ -471,10 +534,15 @@ export function DbProvider({ children }) {
         tickets,
         comentarios,
         loading,
+        authLoading,
+        user,
+        currentResponsavel,
+        signIn,
+        signOut,
         syncError,
         isCloudConnected: isSupabaseConfigured && !syncError,
         isSupabaseConfigured,
-        reloadAll: loadAll,
+        reloadAll: () => loadAll(user ? { user } : null),
         createCategoria,
         deleteCategoria,
         createResponsavel,

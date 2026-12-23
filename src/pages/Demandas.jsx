@@ -25,7 +25,7 @@ import {
 } from '../utils/formatters';
 
 export default function Demandas({ onNewTicket, onOpenTicket }) {
-  const { tickets, categorias, responsaveis, comentarios, updateTicket } = useDb();
+  const { tickets, categorias, responsaveis, comentarios, updateTicket, currentResponsavel } = useDb();
 
   const [viewMode, setViewMode] = useState('kanban'); // 'kanban' | 'list'
   const [search, setSearch] = useState('');
@@ -35,6 +35,7 @@ export default function Demandas({ onNewTicket, onOpenTicket }) {
   const [filterType, setFilterType] = useState('');
   const [filterResp, setFilterResp] = useState('');
   const [onlyOverdue, setOnlyOverdue] = useState(false);
+  const [onlyMine, setOnlyMine] = useState(false);
 
   const [draggedTicketId, setDraggedTicketId] = useState(null);
   const [dragOverCol, setDragOverCol] = useState(null);
@@ -63,10 +64,11 @@ export default function Demandas({ onNewTicket, onOpenTicket }) {
       if (filterUrgency && t.urgencia !== filterUrgency) return false;
       if (filterType && t.tipo_negocio !== filterType) return false;
       if (filterResp && !(t.responsaveis || []).includes(filterResp)) return false;
+      if (onlyMine && currentResponsavel?.nome && !(t.responsaveis || []).includes(currentResponsavel.nome)) return false;
       if (onlyOverdue && !isOverdue(t.prazo_final, t.status)) return false;
       return true;
     });
-  }, [tickets, search, filterStatus, filterCat, filterUrgency, filterType, filterResp, onlyOverdue]);
+  }, [tickets, search, filterStatus, filterCat, filterUrgency, filterType, filterResp, onlyOverdue, onlyMine, currentResponsavel]);
 
   const handleDropOnColumn = async (targetStatus) => {
     setDragOverCol(null);
@@ -174,6 +176,17 @@ export default function Demandas({ onNewTicket, onOpenTicket }) {
           />
           Atrasados
         </label>
+
+        {currentResponsavel && (
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: '600', color: onlyMine ? '#2563eb' : '#475569', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={onlyMine}
+              onChange={(e) => setOnlyMine(e.target.checked)}
+            />
+            Minhas ({currentResponsavel.nome})
+          </label>
+        )}
       </div>
 
       {/* KANBAN VIEW */}

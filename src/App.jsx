@@ -9,17 +9,29 @@ import {
   HardDrive,
   Menu,
   X,
-  Ticket
+  Ticket,
+  LogOut,
+  User
 } from 'lucide-react';
 import { useDb } from './context/DbContext';
 import Dashboard from './pages/Dashboard';
 import Demandas from './pages/Demandas';
 import Negocios from './pages/Negocios';
 import Configuracoes from './pages/Configuracoes';
+import Login from './pages/Login';
 import TicketModal from './components/TicketModal';
 
 export default function App() {
-  const { loading, isCloudConnected, tickets } = useDb();
+  const {
+    loading,
+    authLoading,
+    user,
+    currentResponsavel,
+    signOut,
+    isCloudConnected,
+    isSupabaseConfigured,
+    tickets
+  } = useDb();
 
   const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'demandas' | 'negocios' | 'config'
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -47,6 +59,18 @@ export default function App() {
   };
 
   const openCount = tickets.filter(t => t.status !== 'Concluído').length;
+
+  if (authLoading) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0f172a', color: '#e2e8f0', fontSize: '15px' }}>
+        Verificando acesso...
+      </div>
+    );
+  }
+
+  if (isSupabaseConfigured && !user) {
+    return <Login />;
+  }
 
   return (
     <div className="app-container">
@@ -142,25 +166,69 @@ export default function App() {
           </button>
         </nav>
 
-        {/* Cloud / Local indicator */}
-        <div
-          onClick={() => handleNavigate('config')}
-          style={{
-            marginTop: 'auto',
-            padding: '10px 12px',
-            borderRadius: '8px',
-            background: 'rgba(255,255,255,0.06)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            color: '#e2e8f0'
-          }}
-        >
-          {isCloudConnected ? <Cloud size={15} color="#4ade80" /> : <HardDrive size={15} color="#fb923c" />}
-          <span>{isCloudConnected ? 'Nuvem Supabase Ativa' : 'Modo Local (Configurar)'}</span>
+        {/* Logged User & Cloud / Local indicator */}
+        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {user && (
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: '8px',
+                background: 'rgba(37, 99, 235, 0.14)',
+                border: '1px solid rgba(59, 130, 246, 0.25)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden' }}>
+                <User size={15} color="#60a5fa" style={{ flexShrink: 0 }} />
+                <div style={{ overflow: 'hidden' }}>
+                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {currentResponsavel?.nome || user.email?.split('@')[0]}
+                  </div>
+                  <div style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {user.email}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={signOut}
+                title="Sair"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#fca5a5',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'flex',
+                  alignItems: 'center'
+                }}
+              >
+                <LogOut size={15} />
+              </button>
+            </div>
+          )}
+
+          <div
+            onClick={() => handleNavigate('config')}
+            style={{
+              padding: '10px 12px',
+              borderRadius: '8px',
+              background: 'rgba(255,255,255,0.06)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              cursor: 'pointer',
+              fontSize: '12px',
+              color: '#e2e8f0'
+            }}
+          >
+            {isCloudConnected ? <Cloud size={15} color="#4ade80" /> : <HardDrive size={15} color="#fb923c" />}
+            <span>{isCloudConnected ? 'Nuvem Supabase Ativa' : 'Modo Local (Configurar)'}</span>
+          </div>
         </div>
       </aside>
 

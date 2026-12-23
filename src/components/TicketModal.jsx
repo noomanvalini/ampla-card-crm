@@ -38,6 +38,8 @@ export default function TicketModal({ ticket, initialStatus = 'Aberto', onClose 
     responsaveis,
     negocios,
     comentarios,
+    currentResponsavel,
+    user,
     createCategoria,
     createResponsavel,
     createNegocio,
@@ -115,20 +117,27 @@ export default function TicketModal({ ticket, initialStatus = 'Aberto', onClose 
         link_drive: ticket.link_drive || '',
         anexos: Array.isArray(ticket.anexos) ? ticket.anexos : []
       });
-    } else if (categorias.length > 0) {
+    } else {
       setForm(prev => ({
         ...prev,
-        categoria_id: prev.categoria_id || categorias[0].id,
-        categoria_nome: prev.categoria_nome || categorias[0].nome
+        categoria_id: prev.categoria_id || (categorias[0]?.id || ''),
+        categoria_nome: prev.categoria_nome || (categorias[0]?.nome || ''),
+        solicitante: prev.solicitante || currentResponsavel?.nome || ''
       }));
     }
-  }, [ticket, categorias]);
+  }, [ticket, categorias, currentResponsavel]);
 
   useEffect(() => {
-    if (!commentAuthor && responsaveis.length > 0) {
-      setCommentAuthor(responsaveis[0].nome);
+    if (!commentAuthor) {
+      if (currentResponsavel?.nome) {
+        setCommentAuthor(currentResponsavel.nome);
+      } else if (user?.email) {
+        setCommentAuthor(user.email.split('@')[0]);
+      } else if (responsaveis.length > 0) {
+        setCommentAuthor(responsaveis[0].nome);
+      }
     }
-  }, [responsaveis, commentAuthor]);
+  }, [responsaveis, commentAuthor, currentResponsavel, user]);
 
   const ticketComments = isEditing
     ? comentarios.filter(c => String(c.ticket_id) === String(ticket.id))
